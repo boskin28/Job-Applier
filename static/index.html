@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Applier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css?v=9">
+</head>
+<body>
+
+<nav class="appbar">
+  <div class="appbar-inner">
+    <div class="brand">
+      <span class="brand-mark">JA</span>
+      <span class="brand-name">Job Applier</span>
+      <span class="brand-tag">search · score · apply</span>
+    </div>
+    <nav class="appnav">
+      <button type="button" class="navtab active" data-view="search">Find jobs</button>
+      <button type="button" class="navtab" data-view="applications">
+        Applications <span id="apps-badge" class="badge hidden">0</span>
+      </button>
+    </nav>
+    <div class="appbar-actions">
+      <span id="ai-status" class="ai-status" title="">
+        <span class="dot"></span><span id="ai-status-text">AI</span>
+      </span>
+      <button type="button" id="open-profile" class="btn ghost">Application profile</button>
+      <a href="/logout" class="btn ghost" title="Sign out">Log out</a>
+    </div>
+  </div>
+</nav>
+
+<div class="layout" id="search-view">
+
+  <!-- ====================== search panel ====================== -->
+  <aside class="panel">
+    <form id="search-form">
+      <h2 class="panel-title">New search</h2>
+
+      <div class="group">
+        <div class="group-label">About you</div>
+        <label>LinkedIn profile URL
+          <input type="url" id="linkedin_url" placeholder="linkedin.com/in/your-name">
+        </label>
+        <label>Resume
+          <div class="upload" id="resume-drop">
+            <input type="file" id="search_resume" accept=".pdf,.docx,.txt" hidden>
+            <button type="button" class="btn ghost dark block" id="resume-pick">Upload resume (PDF)</button>
+            <span id="search-resume-status" class="hint">The AI learns about you from this. PDF, DOCX, or TXT.</span>
+          </div>
+        </label>
+        <label>Jobs you'd find interesting
+          <textarea id="interests" rows="3" placeholder="e.g. early-stage robotics, ML infrastructure, climate tech…"></textarea>
+          <span class="hint">Also drives AI company discovery beyond the job boards.</span>
+        </label>
+      </div>
+
+      <div class="group">
+        <div class="group-label">Constraints <span class="soft">— blank means any</span></div>
+
+        <div class="two-col">
+          <label>Salary min
+            <input type="number" id="salary_min" min="0" step="5000" placeholder="$ / yr">
+          </label>
+          <label>Salary max
+            <input type="number" id="salary_max" min="0" step="5000" placeholder="$ / yr">
+          </label>
+        </div>
+
+        <div class="field-label">Work arrangement</div>
+        <div class="pills" id="arrangements">
+          <label class="pill"><input type="checkbox" name="arrangement" value="remote"><span>Remote</span></label>
+          <label class="pill"><input type="checkbox" name="arrangement" value="hybrid"><span>Hybrid</span></label>
+          <label class="pill"><input type="checkbox" name="arrangement" value="onsite"><span>In-person</span></label>
+        </div>
+
+        <div class="field-label">Employment type</div>
+        <div class="pills">
+          <label class="pill"><input type="checkbox" name="emptype" value="fulltime"><span>Full-time</span></label>
+          <label class="pill"><input type="checkbox" name="emptype" value="parttime"><span>Part-time</span></label>
+          <label class="pill"><input type="checkbox" name="emptype" value="contract"><span>Contract</span></label>
+          <label class="pill"><input type="checkbox" name="emptype" value="internship"><span>Internship</span></label>
+        </div>
+
+        <label>Location
+          <input type="text" id="location" placeholder="e.g. Austin, TX">
+        </label>
+        <label class="range-label">Search radius
+          <span class="range-value"><span id="radius-label">25</span> mi</span>
+          <input type="range" id="radius" min="5" max="100" step="5" value="25">
+        </label>
+      </div>
+
+      <button type="submit" id="go" class="btn primary block">Find jobs</button>
+    </form>
+  </aside>
+
+  <!-- ====================== results ====================== -->
+  <main class="content">
+
+    <section id="empty-state" class="empty">
+      <p class="empty-display">Your next role,<br><em>found and filed for you.</em></p>
+      <p class="empty-sub">Five job boards, AI-discovered companies, relevance scoring,
+      and one-click application filling. Start a search on the left — and set up your
+      application profile so the <strong>Apply</strong> button can fill forms for you.</p>
+    </section>
+
+    <section id="progress" class="card progress hidden">
+      <div class="progress-head">
+        <h2 id="progress-title">Searching…</h2>
+        <span id="progress-pct">0%</span>
+      </div>
+      <div class="bar"><div id="bar-fill"></div></div>
+      <p id="progress-msg" class="progress-msg"></p>
+    </section>
+
+    <section id="results" class="card results hidden">
+      <div class="results-head">
+        <h2>Results <span id="result-count" class="count"></span></h2>
+        <div class="bulk-controls">
+          <button type="button" id="select-good" class="btn mini">Select fit ≥ 75</button>
+          <span id="sel-count" class="sel-count hidden"></span>
+          <button type="button" id="bulk-apply" class="btn row-apply hidden">Apply to selected</button>
+        </div>
+      </div>
+      <div id="bulk-status" class="bulk-status hidden">
+        <span class="pulse"></span>
+        <span id="bulk-msg">Bulk apply running…</span>
+        <button type="button" id="bulk-stop" class="btn mini">Stop after current</button>
+      </div>
+      <p class="results-hint">Click a column to sort · Apply fills the form in a browser window for your review · ✉ writes a tailored cover letter</p>
+      <div class="table-wrap">
+        <table id="jobs-table">
+          <colgroup>
+            <col class="c-sel"><col class="c-fit"><col class="c-role"><col class="c-co">
+            <col class="c-loc"><col class="c-sal"><col class="c-src"><col class="c-app">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="sel-col"><input type="checkbox" id="select-all" title="Select all applicable"></th>
+              <th data-sort="score" class="sortable">Fit</th>
+              <th data-sort="title" class="sortable">Role</th>
+              <th data-sort="company" class="sortable">Company</th>
+              <th data-sort="location" class="sortable">Location</th>
+              <th data-sort="salary_max" class="sortable">Salary</th>
+              <th data-sort="source" class="sortable">Source</th>
+              <th>Application</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ====================== applications tracker ====================== -->
+<div class="tracker hidden" id="applications-view">
+  <div class="tracker-head">
+    <div>
+      <h1 class="tracker-title">Applications</h1>
+      <p class="tracker-sub">Every job you've acted on, across all searches.</p>
+    </div>
+    <a href="/api/applications/export.csv" class="btn ghost dark" download>Export CSV</a>
+  </div>
+
+  <div class="stat-row" id="stat-row"></div>
+
+  <div class="card tracker-card">
+    <div class="tracker-filters" id="tracker-filters">
+      <button type="button" class="filter-pill active" data-filter="all">All</button>
+      <button type="button" class="filter-pill" data-filter="applied">Applied</button>
+      <button type="button" class="filter-pill" data-filter="active">In progress</button>
+      <button type="button" class="filter-pill" data-filter="failed">Needs attention</button>
+      <button type="button" class="filter-pill" data-filter="skipped">Skipped</button>
+    </div>
+
+    <div id="tracker-empty" class="tracker-empty hidden">
+      <p>No applications yet. Find jobs and hit <strong>Apply</strong> — they'll show up here.</p>
+    </div>
+
+    <div class="table-wrap" id="tracker-table-wrap">
+      <table id="apps-table">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Role</th>
+            <th>Company</th>
+            <th>Location</th>
+            <th>Salary</th>
+            <th>Applied</th>
+            <th>Source</th>
+            <th>Application</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ====================== profile modal ====================== -->
+<div id="profile-overlay" class="overlay hidden">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+    <div class="modal-head">
+      <h2 id="profile-title">Application profile</h2>
+      <button type="button" class="modal-close" id="close-profile" aria-label="Close">×</button>
+    </div>
+    <p class="modal-sub">Used by the Apply button to fill application forms on your behalf.</p>
+
+    <form id="profile-form">
+      <div class="two-col">
+        <label>First name <input type="text" id="p_first_name" required></label>
+        <label>Last name <input type="text" id="p_last_name" required></label>
+      </div>
+      <div class="two-col">
+        <label>Email <input type="email" id="p_email" required></label>
+        <label>Phone <input type="tel" id="p_phone"></label>
+      </div>
+      <div class="two-col">
+        <label>Location <input type="text" id="p_location" placeholder="City, State"></label>
+        <label>Current company <input type="text" id="p_current_company"></label>
+      </div>
+      <div class="two-col">
+        <label>LinkedIn URL <input type="url" id="p_linkedin_url"></label>
+        <label>Website / portfolio <input type="url" id="p_website"></label>
+      </div>
+
+      <label class="file-row">Resume <span class="optional">(PDF, DOCX, or TXT — also used to fill applications)</span>
+        <input type="file" id="p_resume" accept=".pdf,.docx,.txt">
+        <span id="resume-status" class="hint"></span>
+      </label>
+
+      <label>Notes for custom questions
+        <textarea id="p_notes" rows="3" placeholder="Anything the AI should know when answering screening questions: years of experience, salary expectations, start date…"></textarea>
+      </label>
+
+      <div class="switch-row">
+        <label class="switch"><input type="checkbox" id="p_work_authorized" checked><span></span>Authorized to work in the US</label>
+        <label class="switch"><input type="checkbox" id="p_needs_sponsorship"><span></span>Will need visa sponsorship</label>
+        <label class="switch"><input type="checkbox" id="p_include_cover_letters" checked><span></span>Write tailored cover letters <em>(AI, when a form asks for one)</em></label>
+        <label class="switch danger"><input type="checkbox" id="p_auto_submit"><span></span>Auto-submit after filling <em>(otherwise you review &amp; submit; bulk runs unattended)</em></label>
+      </div>
+
+      <div class="modal-actions">
+        <span id="profile-saved" class="hint"></span>
+        <button type="submit" class="btn primary">Save profile</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ====================== cover letter modal ====================== -->
+<div id="letter-overlay" class="overlay hidden">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="letter-title">
+    <div class="modal-head">
+      <h2 id="letter-title">Cover letter</h2>
+      <button type="button" class="modal-close" id="close-letter" aria-label="Close">×</button>
+    </div>
+    <p class="modal-sub" id="letter-job"></p>
+    <div id="letter-body" class="letter-body"></div>
+    <div class="modal-actions">
+      <span id="letter-status" class="hint"></span>
+      <button type="button" id="letter-regen" class="btn mini">Regenerate</button>
+      <button type="button" id="letter-copy" class="btn primary">Copy</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js?v=9"></script>
+</body>
+</html>

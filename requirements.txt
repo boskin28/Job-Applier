@@ -1,0 +1,11 @@
+# Requires Python 3.10 - 3.13 (python-jobspy's pinned numpy has no 3.14 wheels yet)
+python-jobspy
+anthropic
+fastapi
+uvicorn[standard]
+python-dotenv
+python-multipart
+playwright
+pypdf            # resume PDF text extraction
+python-docx      # resume DOCX text extraction
+# reportlab is only needed to run tests/run_resume_test.py (generates PDF fixtures)

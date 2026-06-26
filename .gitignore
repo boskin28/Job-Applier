@@ -1,0 +1,19 @@
+# Secrets
+.env
+
+# Personal data — never publish these
+jobs.db
+data/
+
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Local tooling config
+.claude/
+
+# Test artifacts
+tests/test_jobs.db
+tests/resume.txt
+tests/*.pdf
